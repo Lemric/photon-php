@@ -27,6 +27,8 @@ if [ -n "${PHP_PRERELEASE}" ]; then
 fi
 
 PHP_RPM_DEFINES=(
+    --define "xdebug_ver ${XDEBUG_VERSION}"
+    --define "xdebug_srcver ${XDEBUG_VERSION/\~/}"
     --define "php_major ${PHP_MAJOR}"
     --define "php_branch ${PHP_BRANCH}"
     --define "php_ver ${PHP_VERSION}"

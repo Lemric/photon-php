@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1.7
 #
 # docker-library/php CLI layout for VMware Photon OS 5.x (legacy source build).
-# Build: docker build -f cli/Dockerfile -t php:8.5.13-cli-photon .
+# Build: docker build -f cli/Dockerfile -t php:8.5.14-cli-photon .
 # Context: docker/8.5/photon
 #
 
@@ -48,7 +48,7 @@ RUN --mount=type=cache,target=/var/cache/tdnf,sharing=locked \
 
 RUN set -eux; \
 	mkdir -p /var/www/html; \
-	chmod 1777 /var/www/html
+	chmod 0755 /var/www/html
 
 ENV PHP_INI_DIR=/usr/local/etc/php
 RUN mkdir -p "$PHP_INI_DIR/conf.d"
@@ -59,8 +59,8 @@ ENV PHP_LDFLAGS="-Wl,-O1 -pie"
 
 ENV GPG_KEYS 1198C0117593497A5EC5C199286AF1F9897469DC 49D9AF6BC72A80D6691719C8AA23F5BE9C7097D4 D95C03BC702BE9515344AE3374E44BC9067701A5
 
-ENV PHP_VERSION=8.5.13
-ENV PHP_URL="https://www.php.net/distributions/php-8.5.13.tar.xz" PHP_ASC_URL="https://www.php.net/distributions/php-8.5.13.tar.xz.asc"
+ENV PHP_VERSION=8.5.14
+ENV PHP_URL="https://www.php.net/distributions/php-8.5.14.tar.xz" PHP_ASC_URL="https://www.php.net/distributions/php-8.5.14.tar.xz.asc"
 ENV PHP_SHA256="607602acaf0c3061818e9916ec44a058e8b3d43959a83862b9cd3ec7bf5b785f"
 
 RUN set -eux; \
@@ -93,6 +93,9 @@ RUN chmod +x /usr/local/bin/docker-php-ext-* /usr/local/bin/docker-php-entrypoin
 
 COPY common/photon-runtime-cleanup.sh /usr/local/bin/photon-runtime-cleanup.sh
 RUN chmod +x /usr/local/bin/photon-runtime-cleanup.sh && photon-runtime-cleanup.sh
+
+COPY common/99-security.ini /usr/local/etc/php/conf.d/99-security.ini
+RUN install -d -m 0700 -o 82 -g 82 /var/lib/php-runtime/sessions /var/lib/php-runtime/uploads /var/lib/php-runtime/tmp
 
 FROM scratch AS runtime
 

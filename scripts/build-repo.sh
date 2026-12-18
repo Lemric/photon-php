@@ -42,23 +42,26 @@ for arch_dir in "${OUTPUT_DIR}"/*/; do
     fi
 done
 
-# Generate repo manifest
-cat > "${OUTPUT_DIR}/repodata.json" << EOF
-{
-  "name": "photon-php",
-  "description": "PHP RPM repository for VMware Photon OS 5.x",
-  "baseurl": "${REPO_BASEURL}",
-  "architectures": ["x86_64", "aarch64"],
-  "packages": [
-    "php${PHP_MAJOR}", "php${PHP_MAJOR}-cli", "php${PHP_MAJOR}-fpm", "php${PHP_MAJOR}-common", "php${PHP_MAJOR}-devel",
-    "php${PHP_MAJOR}-opcache", "php${PHP_MAJOR}-mbstring", "php${PHP_MAJOR}-intl", "php${PHP_MAJOR}-xml",
-    "php${PHP_MAJOR}-curl", "php${PHP_MAJOR}-gd", "php${PHP_MAJOR}-zip", "php${PHP_MAJOR}-bcmath", "php${PHP_MAJOR}-sodium", "php${PHP_MAJOR}-soap",
-    "php${PHP_MAJOR}-sockets", "php${PHP_MAJOR}-pcntl", "php${PHP_MAJOR}-phar", "php${PHP_MAJOR}-mysqlnd", "php${PHP_MAJOR}-pgsql",
-    "php${PHP_MAJOR}-pecl-redis", "php${PHP_MAJOR}-pecl-igbinary", "php${PHP_MAJOR}-pecl-apcu",
-    "php${PHP_MAJOR}-pecl-amqp", "php${PHP_MAJOR}-pecl-imagick", "php${PHP_MAJOR}-pecl-xdebug"
-  ]
+# Query the actual binary packages from both series, including optional extensions.
+python3 - "${OUTPUT_DIR}" "${REPO_BASEURL}" <<'PYTHON'
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+root = Path(sys.argv[1])
+rpms = [rpm for arch in ("x86_64", "aarch64") for rpm in (root / arch).glob("*.rpm")
+        if not rpm.name.endswith(".src.rpm")]
+names = subprocess.check_output(["rpm", "-qp", "--qf", "%{NAME}\n", *rpms], text=True)
+manifest = {
+    "name": "photon-php",
+    "description": "PHP RPM repository for VMware Photon OS 5.x",
+    "baseurl": sys.argv[2],
+    "architectures": ["x86_64", "aarch64"],
+    "packages": sorted(set(names.splitlines())),
 }
-EOF
+(root / "repodata.json").write_text(json.dumps(manifest, indent=2) + "\n")
+PYTHON
 
 log "Repository ready at ${OUTPUT_DIR}"
 log "Public URL: ${REPO_BASEURL}/${ARCH}"

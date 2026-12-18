@@ -24,6 +24,7 @@ def load_series() -> dict[str, str]:
             raw[match.group(1)] = match.group(2) if match.group(2) is not None else match.group(3)
     pre = raw.get("PHP_PRERELEASE", "")
     return {
+        "xdebug_ver": raw["XDEBUG_VERSION"],
         "php_major": raw["PHP_MAJOR"],
         "php_branch": raw["PHP_BRANCH"],
         "php_ver": raw["PHP_VERSION"],

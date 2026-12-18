@@ -4,11 +4,14 @@
 
 Name:           php%{php_major}-pecl-redis
 Version:        6.3.0
-Release:        4%{?dist}
+Release:        5%{?dist}
 Summary:        PHP %{php_ver} Redis extension (PECL)
 License:        PHP-3.01
 URL:            https://github.com/phpredis/phpredis
 Source0:        https://github.com/phpredis/phpredis/archive/%{version}/redis-%{version}.tar.gz
+%if %{php_major} == 86
+Patch0:         redis-php86.patch
+%endif
 
 BuildRequires:  php%{php_major}-devel = %{php_ver}
 BuildRequires:  php%{php_major}-pecl-igbinary
@@ -28,7 +31,7 @@ The phpredis extension provides an API for communicating with Redis
 key-value stores. Built with igbinary serializer support.
 
 %prep
-%autosetup -n phpredis-%{version}
+%autosetup -p1 -n phpredis-%{version}
 
 %build
 export CFLAGS="-O2 -fstack-protector-strong -D_FORTIFY_SOURCE=2 -fPIC"
@@ -54,6 +57,9 @@ find %{buildroot} -name '*.so' -exec strip --strip-unneeded {} \;
 %config(noreplace) %{php_extdir}/30-redis.ini
 
 %changelog
+* Fri Dec 18 2026 Photon PHP Build <build@photon-php.local> - 6.3.0-5
+- Rebuild against PHP 8.5.14
+
 * Thu Oct 22 2026 Photon PHP Build <build@photon-php.local> - 6.3.0-4
 - Fetch sources from GitHub instead of pecl.php.net
 

@@ -15,7 +15,7 @@
 </head>
 <body>
   <h1>Photon PHP RPM Repository</h1>
-  <p>PHP <strong>@PHP_VERSION@</strong> packages for VMware Photon OS 5.x.</p>
+  <p>PHP <strong>8.5 and 8.6</strong> packages for VMware Photon OS 5.x.</p>
   <p>Base URL: <code>https://pkgs.photon.lemric.com</code></p>
 
   <h2>Install</h2>
@@ -23,7 +23,8 @@
   -o /etc/yum.repos.d/photon-php.repo
 
 tdnf makecache
-tdnf install -y php85 php85-fpm php85-opcache</pre>
+tdnf install -y php85 php85-fpm php85-opcache
+# For PHP 8.6, select php86 php86-fpm php86-opcache instead.</pre>
 
   <h2>Repository URLs</h2>
   <table>
@@ -34,7 +35,7 @@ tdnf install -y php85 php85-fpm php85-opcache</pre>
 
   <h2>tdnf configuration</h2>
   <pre>[photon-php]
-name=Photon PHP 8.5
+name=Photon PHP
 baseurl=https://pkgs.photon.lemric.com/x86_64
 enabled=1
 gpgcheck=1

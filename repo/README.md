@@ -28,7 +28,9 @@ curl -fsSL https://pkgs.photon.lemric.com/photon-php.repo \
   -o /etc/yum.repos.d/photon-php.repo
 
 tdnf makecache
+# PHP 8.5.14
 tdnf install -y php85 php85-fpm php85-opcache
+# For PHP 8.6.0, choose php86 php86-fpm php86-opcache on a separate host or container.
 ```
 
 ### Manual tdnf configuration
@@ -38,10 +40,11 @@ ARCH=$(uname -m)
 
 cat > /etc/yum.repos.d/photon-php.repo << EOF
 [photon-php]
-name=Photon PHP 8.5
+name=Photon PHP
 baseurl=https://pkgs.photon.lemric.com/\${ARCH}
 enabled=1
-gpgcheck=0
+gpgcheck=1
+gpgkey=https://pkgs.photon.lemric.com/RPM-GPG-KEY-photon-php
 EOF
 
 tdnf makecache

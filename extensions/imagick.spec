@@ -4,11 +4,14 @@
 
 Name:           php%{php_major}-pecl-imagick
 Version:        3.8.1
-Release:        4%{?dist}
+Release:        5%{?dist}
 Summary:        PHP %{php_ver} ImageMagick extension (PECL)
 License:        PHP-3.01
 URL:            https://github.com/Imagick/imagick
 Source0:        https://github.com/Imagick/imagick/archive/%{version}/imagick-%{version}.tar.gz
+%if %{php_major} == 86
+Patch0:         imagick-php86.patch
+%endif
 
 BuildRequires:  php%{php_major}-devel = %{php_ver}
 BuildRequires:  gcc
@@ -28,7 +31,7 @@ Imagick is a native PHP extension to create and modify images using
 the ImageMagick API.
 
 %prep
-%autosetup -n imagick-%{version}
+%autosetup -p1 -n imagick-%{version}
 
 %build
 export CFLAGS="-O2 -fstack-protector-strong -D_FORTIFY_SOURCE=2 -fPIC"
@@ -53,6 +56,9 @@ find %{buildroot} -name '*.so' -exec strip --strip-unneeded {} \;
 %config(noreplace) %{php_extdir}/30-imagick.ini
 
 %changelog
+* Fri Dec 18 2026 Photon PHP Build <build@photon-php.local> - 3.8.1-5
+- Rebuild against PHP 8.5.14
+
 * Thu Oct 22 2026 Photon PHP Build <build@photon-php.local> - 3.8.1-4
 - Fetch sources from GitHub instead of pecl.php.net
 

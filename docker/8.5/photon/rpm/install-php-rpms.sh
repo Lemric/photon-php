@@ -4,6 +4,8 @@
 set -euo pipefail
 
 VARIANT="${1:?variant required: common|cli|fpm|all}"
+PHP_SERIES="${PHP_SERIES:-85}"
+case "$PHP_SERIES" in 85|86) ;; *) echo "Unsupported PHP series: $PHP_SERIES" >&2; exit 1 ;; esac
 REPO="${REPO_DIR:-/tmp/repo}"
 
 pick_latest() {
@@ -58,8 +60,8 @@ install_pecl_redis_stack() {
     local igbinary redis
     local -a pecl_rpms=()
 
-    igbinary="$(pick_latest 'php85-pecl-igbinary-*.rpm' || true)"
-    redis="$(pick_latest 'php85-pecl-redis-*.rpm' || true)"
+    igbinary="$(pick_latest "php${PHP_SERIES}-pecl-igbinary-*.rpm" || true)"
+    redis="$(pick_latest "php${PHP_SERIES}-pecl-redis-*.rpm" || true)"
 
     [ -n "${igbinary}" ] && [ -f "${igbinary}" ] && pecl_rpms+=("${igbinary}")
     [ -n "${redis}" ] && [ -f "${redis}" ] && pecl_rpms+=("${redis}")
@@ -75,44 +77,43 @@ install_pecl_redis_stack() {
 common_rpms() {
     install_local_rpms \
         "${REPO}"/libzip-[0-9]*.rpm \
-        "${REPO}"/php85-common-*.rpm \
-        "${REPO}"/php85-cli-*.rpm \
-        "${REPO}"/php85-8*.rpm \
-        "${REPO}"/php85-opcache-*.rpm \
-        "${REPO}"/php85-mbstring-*.rpm \
-        "${REPO}"/php85-intl-*.rpm \
-        "${REPO}"/php85-xml-*.rpm \
-        "${REPO}"/php85-curl-*.rpm \
-        "${REPO}"/php85-gd-*.rpm \
-        "${REPO}"/php85-zip-*.rpm \
-        "${REPO}"/php85-bcmath-*.rpm \
-        "${REPO}"/php85-sodium-*.rpm \
-        "${REPO}"/php85-sockets-*.rpm \
-        "${REPO}"/php85-phar-*.rpm \
-        "${REPO}"/php85-mysqlnd-*.rpm \
-        "${REPO}"/php85-pgsql-*.rpm
+        "${REPO}"/php${PHP_SERIES}-common-*.rpm \
+        "${REPO}"/php${PHP_SERIES}-cli-*.rpm \
+        "${REPO}"/php${PHP_SERIES}-8*.rpm \
+        "${REPO}"/php${PHP_SERIES}-opcache-*.rpm \
+        "${REPO}"/php${PHP_SERIES}-mbstring-*.rpm \
+        "${REPO}"/php${PHP_SERIES}-intl-*.rpm \
+        "${REPO}"/php${PHP_SERIES}-xml-*.rpm \
+        "${REPO}"/php${PHP_SERIES}-curl-*.rpm \
+        "${REPO}"/php${PHP_SERIES}-gd-*.rpm \
+        "${REPO}"/php${PHP_SERIES}-zip-*.rpm \
+        "${REPO}"/php${PHP_SERIES}-bcmath-*.rpm \
+        "${REPO}"/php${PHP_SERIES}-sodium-*.rpm \
+        "${REPO}"/php${PHP_SERIES}-sockets-*.rpm \
+        "${REPO}"/php${PHP_SERIES}-phar-*.rpm \
+        "${REPO}"/php${PHP_SERIES}-mysqlnd-*.rpm \
+        "${REPO}"/php${PHP_SERIES}-pgsql-*.rpm
     install_pecl_redis_stack
 }
 
 configure_fpm_for_containers() {
-  if [ ! -f /etc/php85/php-fpm.d/www.conf ]; then
-    return 0
-  fi
+  local pool="/etc/php${PHP_SERIES}/php-fpm.d/www.conf"
+  [ -f "$pool" ] || return 0
 
-  sed -i '/^listen\.allowed_clients/d' /etc/php85/php-fpm.d/www.conf
-  sed -i '/^slowlog[[:space:]]*=/d' /etc/php85/php-fpm.d/www.conf
-  sed -i '/^request_slowlog_timeout[[:space:]]*=/d' /etc/php85/php-fpm.d/www.conf
+  # FPM retains duplicate php_(admin_)value entries across pool fragments.
+  # Remove the host profile's entries before loading the container pool.
+  sed -i -E '/^listen\.allowed_clients|^slowlog[[:space:]]*=|^request_slowlog_timeout[[:space:]]*=|^php_admin_value\[(error_log|open_basedir)\]|^php_value\[session.save_path\]/d' "$pool"
 
-  install -d -m 0755 -o php-fpm -g php-fpm /var/log/php85-fpm /var/lib/php85-fpm /tmp/php-fpm
+  install -d -m 0755 -o php-fpm -g php-fpm /var/log/php${PHP_SERIES}-fpm /var/lib/php${PHP_SERIES}-fpm /tmp/php-fpm
   chmod 1777 /tmp
 
   if [ -f /tmp/php-fpm-docker.conf ]; then
-    install -m 0644 /tmp/php-fpm-docker.conf /etc/php85/php-fpm.d/zz-docker.conf
+    install -m 0644 /tmp/php-fpm-docker.conf /etc/php${PHP_SERIES}/php-fpm.d/zz-docker.conf
   fi
 }
 
 fpm_rpms() {
-    install_local_rpms "${REPO}"/php85-fpm-*.rpm
+    install_local_rpms "${REPO}"/php${PHP_SERIES}-fpm-*.rpm
     configure_fpm_for_containers
     php-fpm -t
 }
@@ -140,7 +141,7 @@ case "${VARIANT}" in
         php -v
         ;;
     fpm)
-        install_local_rpms "${REPO}"/php85-fpm-*.rpm
+        install_local_rpms "${REPO}"/php${PHP_SERIES}-fpm-*.rpm
         configure_fpm_for_containers
         php-fpm -t
         ;;

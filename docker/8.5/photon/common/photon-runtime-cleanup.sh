@@ -41,12 +41,11 @@ log "Removing rpm tooling last"
 remove_tdnf_safe rpm rpm-libs rpm-sequoia 2>/dev/null || true
 remove_rpm_safe rpm rpm-libs rpm-sequoia
 
-log "Removing documentation, licenses, package manager caches, and orphaned tools"
+log "Removing documentation, package manager caches, and orphaned tools"
 rm -rf \
     /usr/share/doc \
     /usr/share/man \
     /usr/share/info \
-    /usr/share/licenses \
     /var/cache/tdnf \
     /var/cache/* \
     /var/tmp/* \
@@ -69,7 +68,7 @@ find /tmp -mindepth 1 -maxdepth 1 ! -name 'hsperfdata_*' -exec rm -rf {} + 2>/de
 log "Stripping debug symbols from PHP binaries and modules"
 if command -v strip >/dev/null 2>&1; then
     strip --strip-unneeded /usr/bin/php /usr/sbin/php-fpm 2>/dev/null || true
-    find /usr/lib64/php85/modules -name '*.so' -exec strip --strip-unneeded {} + 2>/dev/null || true
+    find "/usr/lib64/php${PHP_SERIES:-85}/modules" -name '*.so' -exec strip --strip-unneeded {} + 2>/dev/null || true
 fi
 
 log "Runtime cleanup complete"

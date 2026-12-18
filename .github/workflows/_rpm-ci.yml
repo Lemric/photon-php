@@ -21,7 +21,7 @@ on:
         description: 'PHP version for metadata and PHP builds'
         required: false
         type: string
-        default: '8.5.13'
+        default: '8.5.14'
       php_series:
         description: 'PHP series to build (packaging/series/<NN>.conf), e.g. 85 or 86'
         required: false
@@ -225,7 +225,7 @@ jobs:
         if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: rpms-w0-${{ matrix.arch }}-${{ env.STAGE_SLUG }}
+          name: rpms-${{ inputs.php_series }}-w0-${{ matrix.arch }}-${{ env.STAGE_SLUG }}
           path: repo/${{ matrix.arch }}/*.rpm
           # imagick is skipped where ImageMagick-devel is unavailable — nothing to upload
           if-no-files-found: ${{ matrix.stage == 'extension:imagick' && 'ignore' || 'error' }}
@@ -237,7 +237,7 @@ jobs:
     needs: [plan, build-wave-0]
     concurrency:
       group: gh-pages-publish-${{ github.repository }}
-      cancel-in-progress: false
+      queue: max
     if: |
       always() &&
       inputs.publish_rpms &&
@@ -258,7 +258,7 @@ jobs:
         continue-on-error: true
         uses: actions/download-artifact@v4
         with:
-          pattern: rpms-w0-${{ matrix.arch }}-*
+          pattern: rpms-${{ inputs.php_series }}-w0-${{ matrix.arch }}-*
           path: artifacts
           merge-multiple: true
 
@@ -314,7 +314,7 @@ jobs:
         continue-on-error: true
         uses: actions/download-artifact@v4
         with:
-          pattern: rpms-w0-${{ matrix.arch }}-*
+          pattern: rpms-${{ inputs.php_series }}-w0-${{ matrix.arch }}-*
           path: wave-deps
           merge-multiple: true
 
@@ -351,7 +351,7 @@ jobs:
         if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: rpms-w1-${{ matrix.arch }}-${{ env.STAGE_SLUG }}
+          name: rpms-${{ inputs.php_series }}-w1-${{ matrix.arch }}-${{ env.STAGE_SLUG }}
           path: repo/${{ matrix.arch }}/*.rpm
           # imagick is skipped where ImageMagick-devel is unavailable — nothing to upload
           if-no-files-found: ${{ matrix.stage == 'extension:imagick' && 'ignore' || 'error' }}
@@ -363,7 +363,7 @@ jobs:
     needs: [plan, build-wave-1]
     concurrency:
       group: gh-pages-publish-${{ github.repository }}
-      cancel-in-progress: false
+      queue: max
     if: |
       always() &&
       inputs.publish_rpms &&
@@ -384,7 +384,7 @@ jobs:
         continue-on-error: true
         uses: actions/download-artifact@v4
         with:
-          pattern: rpms-w1-${{ matrix.arch }}-*
+          pattern: rpms-${{ inputs.php_series }}-w1-${{ matrix.arch }}-*
           path: artifacts
           merge-multiple: true
 
@@ -439,7 +439,7 @@ jobs:
         continue-on-error: true
         uses: actions/download-artifact@v4
         with:
-          pattern: rpms-w1-${{ matrix.arch }}-*
+          pattern: rpms-${{ inputs.php_series }}-w1-${{ matrix.arch }}-*
           path: wave-deps
           merge-multiple: true
 
@@ -474,7 +474,7 @@ jobs:
       - name: Upload RPM artifact
         uses: actions/upload-artifact@v4
         with:
-          name: rpms-w2-${{ matrix.arch }}-${{ env.STAGE_SLUG }}
+          name: rpms-${{ inputs.php_series }}-w2-${{ matrix.arch }}-${{ env.STAGE_SLUG }}
           path: repo/${{ matrix.arch }}/*.rpm
           if-no-files-found: error
           retention-days: 7
@@ -485,7 +485,7 @@ jobs:
     needs: [plan, build-wave-2]
     concurrency:
       group: gh-pages-publish-${{ github.repository }}
-      cancel-in-progress: false
+      queue: max
     if: |
       always() &&
       inputs.publish_rpms &&
@@ -506,7 +506,7 @@ jobs:
         continue-on-error: true
         uses: actions/download-artifact@v4
         with:
-          pattern: rpms-w2-${{ matrix.arch }}-*
+          pattern: rpms-${{ inputs.php_series }}-w2-${{ matrix.arch }}-*
           path: artifacts
           merge-multiple: true
 
@@ -523,6 +523,9 @@ jobs:
           scripts/ci-publish-artifacts.sh "${{ matrix.arch }}" "wave-2" artifacts
 
   reindex-repo:
+    concurrency:
+      group: gh-pages-publish-${{ github.repository }}
+      queue: max
     name: Reindex package repository
     runs-on: ubuntu-latest
     needs: [plan, publish-wave-0, publish-wave-1, publish-wave-2]
@@ -588,7 +591,6 @@ jobs:
           PHOTON_VERSION: ${{ env.PHOTON_VERSION }}
           PHP_SERIES: ${{ env.PHP_SERIES }}
         run: |
-          PHP_BRANCH="${PHP_SERIES:0:1}.${PHP_SERIES:1}"
           if ! ls "published/${{ matrix.arch }}"/php${PHP_SERIES}-[0-9]*.rpm >/dev/null 2>&1; then
             echo "PHP packages not published yet for ${{ matrix.arch }} — skipping"
             exit 0
@@ -621,8 +623,11 @@ jobs:
                 \"\$(pick_latest 'php${PHP_SERIES}-pecl-redis-*.rpm')\" \
                 \"\$(pick_latest 'php${PHP_SERIES}-pecl-igbinary-*.rpm')\"
 
-              php -v | grep -E \"PHP ${PHP_BRANCH}[.][0-9]+\"
-              php -m | grep -Ei '^(Zend OPcache|mbstring|intl|curl|gd|zip|bcmath|sodium|dom|xml|mysqli|pdo_mysql|pgsql|pdo_pgsql|redis|igbinary)$'
+              php -r 'exit(PHP_VERSION === \"${PHP_VERSION}\" ? 0 : 1);'
+              php -r 'foreach ([\"Zend OPcache\", \"mbstring\", \"intl\", \"curl\", \"gd\", \"zip\", \"bcmath\", \"sodium\", \"dom\", \"xml\", \"mysqli\", \"pdo_mysql\", \"pgsql\", \"pdo_pgsql\", \"redis\", \"igbinary\"] as \$module) {
+                if (!extension_loaded(\$module)) { fwrite(STDERR, \$module); exit(1); }
+              }'
+              php -r 'exit(igbinary_unserialize(igbinary_serialize([42])) === [42] && new Redis() instanceof Redis ? 0 : 1);'
               php -r 'exit(defined(\"PASSWORD_ARGON2ID\") ? 0 : 1);'
               php -r 'exit(extension_loaded(\"phar\") ? 0 : 1);'
               phar version

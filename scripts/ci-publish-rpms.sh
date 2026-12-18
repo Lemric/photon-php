@@ -13,7 +13,7 @@ if [ "${STAGE}" = "--rpms-only" ]; then
     STAGE="${4:-packages}"
 fi
 
-PHP_VERSION="${PHP_VERSION:-8.5.13}"
+PHP_VERSION="${PHP_VERSION:-8.5.14}"
 REPO_BASEURL="${REPO_BASEURL:-https://pkgs.photon.lemric.com}"
 PUBLISH_BRANCH="${PUBLISH_BRANCH:-gh-pages}"
 GITHUB_REPOSITORY="${GITHUB_REPOSITORY:?GITHUB_REPOSITORY is required}"
@@ -55,6 +55,7 @@ generate_repodata_json() {
 import glob
 import json
 import os
+import re
 import sys
 from datetime import datetime, timezone
 
@@ -71,6 +72,7 @@ if os.path.isfile("repodata.json"):
 
 architectures = {}
 all_packages = set()
+php_versions = {}
 
 def prior_arch(existing_data, arch_name):
     raw = existing_data.get("architectures")
@@ -84,6 +86,12 @@ for arch in ("x86_64", "aarch64"):
         continue
 
     rpm_names = [os.path.basename(rpm) for rpm in rpms]
+    for filename in rpm_names:
+        match = re.fullmatch(r"php(\d+)-(\d+\.\d+\.\d+)-[1-9][^-]*\.(?:aarch64|x86_64)\.rpm", filename)
+        if match:
+            series, version = match.groups()
+            if tuple(map(int, version.split("."))) > tuple(map(int, php_versions.get(series, "0").split("."))):
+                php_versions[series] = version
     pkg_names = sorted({name.rsplit(".", 2)[0] for name in rpm_names})
     all_packages.update(pkg_names)
 
@@ -103,7 +111,8 @@ manifest = {
         "PHP RPM repository for VMware Photon OS 5.x",
     ),
     "baseurl": baseurl,
-    "php_version": php_version,
+    "php_version": php_versions.get("85", php_version),
+    "php_versions": php_versions,
     "architectures": architectures,
     "packages": sorted(all_packages),
     "updated": now,

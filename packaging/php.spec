@@ -27,7 +27,11 @@ Name:           php%{php_major}
 Version:        %{php_ver}
 Release:        %{?php_relpfx}2%{?dist}
 Summary:        PHP scripting language (version %{php_branch})
+%if %{php_major} >= 86
+License:        BSD-3-Clause
+%else
 License:        PHP-3.01
+%endif
 URL:            https://www.php.net/
 Source0:        %{php_srcurl}
 Source1:        php.ini-production
@@ -478,6 +482,12 @@ sapi/cli/php -n -d extension_dir=modules -d extension=phar.so ext/phar/phar.phar
 %doc README.md
 
 %changelog
+* Fri Dec 18 2026 Photon PHP Build <build@photon-php.local> - 8.5.14-2
+- Upgrade to PHP 8.5.14 (security release)
+
+* Sat Nov 21 2026 Photon PHP Build <build@photon-php.local> - 8.6.0-2
+- Build the upstream PHP 8.6.0 stable release alongside the PHP 8.5 series
+
 * Fri Nov 20 2026 Photon PHP Build <build@photon-php.local> - 8.5.13-2
 - Add php85-phar (shared phar extension and the phar command-line tool)
 

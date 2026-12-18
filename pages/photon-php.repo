@@ -1,5 +1,5 @@
 [photon-php]
-name=Photon PHP 8.5
+name=Photon PHP
 baseurl=https://pkgs.photon.lemric.com/$basearch
 enabled=1
 gpgcheck=1

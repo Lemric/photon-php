@@ -1,12 +1,17 @@
-name: Docker PHP 8.5 (from published RPMs)
+name: Docker PHP (from published RPMs)
 
 on:
   workflow_dispatch:
     inputs:
-      php_version:
-        description: 'PHP version tag for the Docker image (empty = read from published repodata.json)'
+      php_series:
+        description: 'PHP series'
         required: false
-        default: ''
+        type: choice
+        options: [all, '85', '86']
+        default: all
+      php_version:
+        description: 'Optional exact version filter'
+        required: false
       publish_branch:
         description: 'Branch with published RPM repository'
         required: false
@@ -26,6 +31,7 @@ concurrency:
   cancel-in-progress: false
 
 permissions:
+  actions: read
   contents: read
   packages: write
 
@@ -38,6 +44,8 @@ jobs:
   gate:
     name: Verify upstream workflow
     runs-on: ubuntu-latest
+    outputs:
+      releases: ${{ steps.releases.outputs.matrix }}
     steps:
       - name: Require upstream success
         run: |
@@ -61,15 +69,44 @@ jobs:
               exit 1
               ;;
           esac
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+      - name: Read releases selected by the RPM build
+        if: github.event_name == 'workflow_run'
+        uses: actions/download-artifact@v4
+        with:
+          name: php-releases
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+          path: upstream
+      - name: Select PHP releases
+        id: releases
+        env:
+          SERIES: ${{ inputs.php_series || 'all' }}
+          VERSION: ${{ inputs.php_version }}
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == workflow_run ]]; then
+            supported=$(scripts/ci-php-series-matrix.sh all)
+            matrix=$(jq -ce --argjson supported "$supported" '
+              select(type == "array" and length > 0)
+              | select(all(.[]; . as $release | $supported | index($release) != null))
+            ' upstream/php-releases.json)
+          else
+            matrix=$(scripts/ci-php-series-matrix.sh "$SERIES" "$VERSION")
+          fi
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
 
   docker-image:
-    name: Docker PHP 8.5 (${{ matrix.arch }})
+    name: Docker PHP ${{ matrix.release.version }} (${{ matrix.arch }})
     runs-on: ${{ matrix.runner }}
     needs: gate
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
+        release: ${{ fromJSON(needs.gate.outputs.releases) }}
+        arch: [x86_64, aarch64]
         include:
           - arch: x86_64
             runner: ubuntu-latest
@@ -81,6 +118,8 @@ jobs:
     steps:
       - name: Checkout Dockerfile
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
 
       - name: Checkout published RPM repository
         uses: actions/checkout@v4
@@ -89,27 +128,15 @@ jobs:
           path: published
 
       - name: Resolve PHP version and prepare build context
-        id: meta
         run: |
           set -euo pipefail
-
-          if [ -n "${{ github.event.inputs.php_version }}" ]; then
-            PHP_VERSION="${{ github.event.inputs.php_version }}"
-          elif [ -f published/repodata.json ]; then
-            PHP_VERSION="$(python3 -c "import json; print(json.load(open('published/repodata.json'))['php_version'])")"
-          else
-            echo "ERROR: cannot determine PHP version — set workflow input or publish repodata.json" >&2
-            exit 1
-          fi
-
-          echo "php_version=${PHP_VERSION}" >> "${GITHUB_OUTPUT}"
-          echo "Using PHP ${PHP_VERSION} RPMs from branch ${PUBLISH_BRANCH}"
 
           test -d "published/${{ matrix.arch }}"
           ls "published/${{ matrix.arch }}"/*.rpm >/dev/null
 
           mkdir -p docker/8.5/photon/rpm/repo
-          cp -a "published/${{ matrix.arch }}"/*.rpm docker/8.5/photon/rpm/repo/
+          rpms="published/${{ matrix.arch }}"
+          cp "$rpms"/php${{ matrix.release.series }}-*.rpm "$rpms"/libzip-[0-9]*.rpm docker/8.5/photon/rpm/repo/
           if [ -f published/RPM-GPG-KEY-photon-php ]; then
             cp -a published/RPM-GPG-KEY-photon-php docker/8.5/photon/rpm/RPM-GPG-KEY-photon-php
           elif [ -f pages/RPM-GPG-KEY-photon-php ]; then
@@ -124,7 +151,7 @@ jobs:
           DOCKER_BUILDKIT: '1'
         run: |
           set -euo pipefail
-          VERSION="${{ steps.meta.outputs.php_version }}"
+          VERSION="${{ matrix.release.version }}"
           ARCH="${{ matrix.arch }}"
           CONTEXT="docker/8.5/photon"
 
@@ -132,6 +159,7 @@ jobs:
             docker build \
               --platform ${{ matrix.platform }} \
               --build-arg PHOTON_VERSION=${{ env.PHOTON_VERSION }} \
+              --build-arg PHP_SERIES=${{ matrix.release.series }} \
               --target "${target}" \
               -f "${CONTEXT}/rpm/Dockerfile" \
               -t "php:${VERSION}-${target}-photon-${ARCH}" \
@@ -141,7 +169,7 @@ jobs:
       - name: Analyze image sizes
         run: |
           set -euo pipefail
-          VERSION="${{ steps.meta.outputs.php_version }}"
+          VERSION="${{ matrix.release.version }}"
           ARCH="${{ matrix.arch }}"
           chmod +x scripts/docker-image-analyze.sh
           for target in base cli fpm; do
@@ -153,11 +181,16 @@ jobs:
       - name: Smoke-test images
         run: |
           set -euo pipefail
-          VERSION="${{ steps.meta.outputs.php_version }}"
+          VERSION="${{ matrix.release.version }}"
           ARCH="${{ matrix.arch }}"
 
-          docker run --rm --platform ${{ matrix.platform }} \
-            "php:${VERSION}-cli-photon-${ARCH}" php -v
+          for target in base cli fpm; do
+            docker run --rm "php:${VERSION}-${target}-photon-${ARCH}" php -r '
+              exit(PHP_VERSION === $argv[1] && !ini_get("display_errors")
+                && !function_exists("phpinfo") && ini_get("session.cookie_secure")
+                && is_writable(session_save_path()) ? 0 : 1);
+            ' "$VERSION"
+          done
           docker run --rm --platform ${{ matrix.platform }} \
             "php:${VERSION}-cli-photon-${ARCH}" php -m
 
@@ -168,6 +201,8 @@ jobs:
             --user 999:999 \
             "php:${VERSION}-fpm-photon-${ARCH}" php-fpm -t
 
+          scripts/test-docker-fpm.sh "php:${VERSION}-fpm-photon-${ARCH}" "$VERSION"
+
       - name: Push images to GHCR
         if: |
           (github.event_name == 'workflow_run') ||
@@ -175,19 +210,19 @@ jobs:
         run: |
           set -euo pipefail
           echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
-          VERSION="${{ steps.meta.outputs.php_version }}"
+          VERSION="${{ matrix.release.version }}"
           ARCH="${{ matrix.arch }}"
           OWNER="$(echo 'ghcr.io/${{ github.repository_owner }}' | tr '[:upper:]' '[:lower:]')"
 
           for target in base cli fpm; do
-            IMAGE="${OWNER}/php85-photon-${target}"
+            IMAGE="${OWNER}/php${{ matrix.release.series }}-photon-${target}"
             docker tag "php:${VERSION}-${target}-photon-${ARCH}" \
               "${IMAGE}:${VERSION}-${ARCH}"
             docker push "${IMAGE}:${VERSION}-${ARCH}"
           done
 
-          # Backward compatibility: php85-photon without suffix points to FPM.
-          LEGACY="${OWNER}/php85-photon"
+          # Backward compatibility: php${{ matrix.release.series }}-photon without suffix points to FPM.
+          LEGACY="${OWNER}/php${{ matrix.release.series }}-photon"
           docker tag "php:${VERSION}-fpm-photon-${ARCH}" "${LEGACY}:${VERSION}-${ARCH}"
           docker push "${LEGACY}:${VERSION}-${ARCH}"
 
@@ -202,80 +237,19 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        variant: [base, cli, fpm]
+        release: ${{ fromJSON(needs.gate.outputs.releases) }}
+        variant: [base, cli, fpm, alias]
     steps:
-      - name: Checkout published RPM repository
-        uses: actions/checkout@v4
-        with:
-          ref: ${{ env.PUBLISH_BRANCH }}
-          path: published
-
-      - name: Resolve PHP version
-        id: meta
-        run: |
-          set -euo pipefail
-          if [ -n "${{ github.event.inputs.php_version }}" ]; then
-            PHP_VERSION="${{ github.event.inputs.php_version }}"
-          elif [ -f published/repodata.json ]; then
-            PHP_VERSION="$(python3 -c "import json; print(json.load(open('published/repodata.json'))['php_version'])")"
-          else
-            echo "ERROR: cannot determine PHP version" >&2
-            exit 1
-          fi
-          echo "php_version=${PHP_VERSION}" >> "${GITHUB_OUTPUT}"
-
       - name: Create and push manifest
         run: |
           set -euo pipefail
           echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
           OWNER="$(echo 'ghcr.io/${{ github.repository_owner }}' | tr '[:upper:]' '[:lower:]')"
-          VERSION="${{ steps.meta.outputs.php_version }}"
+          VERSION="${{ matrix.release.version }}"
           VARIANT="${{ matrix.variant }}"
-          IMAGE="${OWNER}/php85-photon-${VARIANT}"
+          IMAGE="${OWNER}/php${{ matrix.release.series }}-photon-${VARIANT}"
 
-          docker buildx imagetools create --tag "${IMAGE}:${VERSION}" \
-            "${IMAGE}:${VERSION}-x86_64" \
-            "${IMAGE}:${VERSION}-aarch64"
-
-          docker buildx imagetools create --tag "${IMAGE}:latest" \
-            "${IMAGE}:${VERSION}-x86_64" \
-            "${IMAGE}:${VERSION}-aarch64"
-
-  docker-manifest-legacy:
-    name: Multi-arch manifest (legacy php85-photon)
-    runs-on: ubuntu-latest
-    needs: [gate, docker-image]
-    if: |
-      needs.docker-image.result == 'success' &&
-      ((github.event_name == 'workflow_run') ||
-       (github.event_name == 'workflow_dispatch' && inputs.push_image))
-    steps:
-      - name: Checkout published RPM repository
-        uses: actions/checkout@v4
-        with:
-          ref: ${{ env.PUBLISH_BRANCH }}
-          path: published
-
-      - name: Resolve PHP version
-        id: meta
-        run: |
-          set -euo pipefail
-          if [ -n "${{ github.event.inputs.php_version }}" ]; then
-            PHP_VERSION="${{ github.event.inputs.php_version }}"
-          elif [ -f published/repodata.json ]; then
-            PHP_VERSION="$(python3 -c "import json; print(json.load(open('published/repodata.json'))['php_version'])")"
-          else
-            echo "ERROR: cannot determine PHP version" >&2
-            exit 1
-          fi
-          echo "php_version=${PHP_VERSION}" >> "${GITHUB_OUTPUT}"
-
-      - name: Create and push legacy manifest
-        run: |
-          set -euo pipefail
-          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
-          IMAGE="$(echo 'ghcr.io/${{ github.repository_owner }}/php85-photon' | tr '[:upper:]' '[:lower:]')"
-          VERSION="${{ steps.meta.outputs.php_version }}"
+          if [[ "$VARIANT" == alias ]]; then IMAGE="${IMAGE%-alias}"; fi
 
           docker buildx imagetools create --tag "${IMAGE}:${VERSION}" \
             "${IMAGE}:${VERSION}-x86_64" \

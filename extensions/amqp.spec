@@ -4,11 +4,14 @@
 
 Name:           php%{php_major}-pecl-amqp
 Version:        2.2.0
-Release:        4%{?dist}
+Release:        5%{?dist}
 Summary:        PHP %{php_ver} AMQP extension (PECL)
 License:        PHP-3.01
 URL:            https://github.com/php-amqp/php-amqp
 Source0:        https://github.com/php-amqp/php-amqp/archive/v%{version}/amqp-%{version}.tar.gz
+%if %{php_major} == 86
+Patch0:         amqp-php86.patch
+%endif
 
 BuildRequires:  php%{php_major}-devel = %{php_ver}
 BuildRequires:  gcc
@@ -28,7 +31,7 @@ The AMQP extension provides connectivity to RabbitMQ and other
 AMQP-compatible message brokers via the rabbitmq-c library.
 
 %prep
-%autosetup -n php-amqp-%{version}
+%autosetup -p1 -n php-amqp-%{version}
 
 %build
 export CFLAGS="-O2 -fstack-protector-strong -D_FORTIFY_SOURCE=2 -fPIC"
@@ -55,6 +58,9 @@ find %{buildroot} -name '*.so' -exec strip --strip-unneeded {} \;
 %config(noreplace) %{php_extdir}/30-amqp.ini
 
 %changelog
+* Fri Dec 18 2026 Photon PHP Build <build@photon-php.local> - 2.2.0-5
+- Rebuild against PHP 8.5.14
+
 * Thu Oct 22 2026 Photon PHP Build <build@photon-php.local> - 2.2.0-4
 - Fetch sources from GitHub instead of pecl.php.net
 

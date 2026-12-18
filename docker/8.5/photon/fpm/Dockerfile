@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1.7
 #
 # docker-library/php FPM layout for VMware Photon OS 5.x (legacy source build).
-# Build: docker build -f fpm/Dockerfile -t php:8.5.13-fpm-photon .
+# Build: docker build -f fpm/Dockerfile -t php:8.5.14-fpm-photon .
 # Context: docker/8.5/photon
 #
 
@@ -50,8 +50,7 @@ RUN set -eux; \
 	getent group nginx >/dev/null || groupadd -r nginx; \
 	id -u nginx >/dev/null 2>&1 || useradd -u 82 -r -g nginx -s /sbin/nologin nginx; \
 	mkdir -p /var/www/html; \
-	chown nginx:nginx /var/www/html; \
-	chmod 1777 /var/www/html
+	chmod 0755 /var/www/html
 
 ENV PHP_INI_DIR=/usr/local/etc/php
 RUN mkdir -p "$PHP_INI_DIR/conf.d"
@@ -62,8 +61,8 @@ ENV PHP_LDFLAGS="-Wl,-O1 -pie"
 
 ENV GPG_KEYS 1198C0117593497A5EC5C199286AF1F9897469DC 49D9AF6BC72A80D6691719C8AA23F5BE9C7097D4 D95C03BC702BE9515344AE3374E44BC9067701A5
 
-ENV PHP_VERSION=8.5.13
-ENV PHP_URL="https://www.php.net/distributions/php-8.5.13.tar.xz" PHP_ASC_URL="https://www.php.net/distributions/php-8.5.13.tar.xz.asc"
+ENV PHP_VERSION=8.5.14
+ENV PHP_URL="https://www.php.net/distributions/php-8.5.14.tar.xz" PHP_ASC_URL="https://www.php.net/distributions/php-8.5.14.tar.xz.asc"
 ENV PHP_SHA256="607602acaf0c3061818e9916ec44a058e8b3d43959a83862b9cd3ec7bf5b785f"
 
 RUN set -eux; \
@@ -93,41 +92,17 @@ RUN chmod +x /usr/local/bin/docker-php-ext-* /usr/local/bin/docker-php-entrypoin
 	if php -m | grep -qi sodium; then :; \
 	elif [ -f "$(php-config --extension-dir)/sodium.so" ]; then docker-php-ext-enable sodium; fi
 
-RUN set -eux; \
-	cd "${PHP_INI_DIR%/php}"; \
-	cp -v php-fpm.conf.default php-fpm.conf; \
-	cp -v php-fpm.d/www.conf.default php-fpm.d/www.conf; \
-	sed -ri 's/^(listen = 127.0.0.1:9000)/;\1/' php-fpm.d/www.conf; \
-	{ \
-		echo '[global]'; \
-		echo 'error_log = /proc/self/fd/2'; \
-		echo 'pid = /tmp/php-fpm.pid'; \
-		echo 'daemonize = no'; \
-		echo; echo 'log_limit = 8192'; \
-		echo; \
-		echo '[www]'; \
-		echo 'access.log = /proc/self/fd/2'; \
-		echo 'slowlog = /proc/self/fd/2'; \
-		echo 'request_slowlog_timeout = 0'; \
-		echo 'clear_env = no'; \
-		echo 'catch_workers_output = yes'; \
-		echo 'decorate_workers_output = no'; \
-		echo 'listen = 9000'; \
-	} | tee php-fpm.d/docker.conf; \
-	{ \
-		echo '[global]'; \
-		echo 'daemonize = no'; \
-		echo; \
-		echo '[www]'; \
-	} | tee php-fpm.d/zz-docker.conf; \
-	{ \
-		echo '; https://github.com/docker-library/php/issues/878#issuecomment-938595965'; \
-		echo 'fastcgi.logging = Off'; \
-	} > "$PHP_INI_DIR/conf.d/docker-fpm.ini"; \
-	php-fpm -t
+COPY common/php-fpm-docker.conf /usr/local/etc/php-fpm.d/zz-docker.conf
+RUN cd /usr/local/etc \
+    && cp php-fpm.conf.default php-fpm.conf \
+    && cp php-fpm.d/www.conf.default php-fpm.d/www.conf \
+    && php-fpm -t
 
 COPY common/photon-runtime-cleanup.sh /usr/local/bin/photon-runtime-cleanup.sh
 RUN chmod +x /usr/local/bin/photon-runtime-cleanup.sh && photon-runtime-cleanup.sh
+
+COPY common/99-security.ini /usr/local/etc/php/conf.d/99-security.ini
+RUN install -d -m 0700 -o 82 -g 82 /var/lib/php-runtime/sessions /var/lib/php-runtime/uploads /var/lib/php-runtime/tmp
 
 FROM scratch AS runtime
 

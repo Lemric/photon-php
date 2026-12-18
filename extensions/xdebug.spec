@@ -3,12 +3,12 @@
 %define php_extname xdebug
 
 Name:           php%{php_major}-pecl-xdebug
-Version:        3.5.3
-Release:        1%{?dist}
+Version:        %{xdebug_ver}
+Release:        2%{?dist}
 Summary:        PHP %{php_ver} Xdebug debugger extension (PECL, development only)
 License:        PHP-3.01
 URL:            https://xdebug.org/
-Source0:        https://github.com/xdebug/xdebug/archive/%{version}/xdebug-%{version}.tar.gz
+Source0:        https://github.com/xdebug/xdebug/archive/%{xdebug_srcver}/xdebug-%{xdebug_srcver}.tar.gz
 
 BuildRequires:  php%{php_major}-devel = %{php_ver}
 BuildRequires:  gcc
@@ -25,7 +25,7 @@ Xdebug is a debugging and profiling extension for PHP.
 This package is intended for development environments only.
 
 %prep
-%autosetup -n xdebug-%{version}
+%autosetup -n xdebug-%{xdebug_srcver}
 
 %build
 export CFLAGS="-O2 -fstack-protector-strong -D_FORTIFY_SOURCE=2 -fPIC"
@@ -58,6 +58,9 @@ find %{buildroot} -name '*.so' -exec strip --strip-unneeded {} \;
 %config(noreplace) %{php_extdir}/99-xdebug.ini
 
 %changelog
+* Fri Dec 18 2026 Photon PHP Build <build@photon-php.local> - 3.5.3-2
+- Rebuild against PHP 8.5.14
+
 * Thu Oct 22 2026 Photon PHP Build <build@photon-php.local> - 3.5.3-1
 - Upgrade to 3.5.3; fetch sources from GitHub instead of pecl.php.net
 

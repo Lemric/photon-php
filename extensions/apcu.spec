@@ -4,11 +4,14 @@
 
 Name:           php%{php_major}-pecl-apcu
 Version:        5.1.28
-Release:        1%{?dist}
+Release:        2%{?dist}
 Summary:        PHP %{php_ver} APCu user cache extension (PECL)
 License:        PHP-3.01
 URL:            https://github.com/krakjoe/apcu
 Source0:        https://github.com/krakjoe/apcu/archive/v%{version}/apcu-%{version}.tar.gz
+%if %{php_major} == 86
+Patch0:         apcu-php86.patch
+%endif
 
 BuildRequires:  php%{php_major}-devel = %{php_ver}
 BuildRequires:  gcc
@@ -25,7 +28,7 @@ APCu is a userland caching module for PHP offering an object cache
 for storing arbitrary data in shared memory.
 
 %prep
-%autosetup -n apcu-%{version}
+%autosetup -p1 -n apcu-%{version}
 
 %build
 export CFLAGS="-O2 -fstack-protector-strong -D_FORTIFY_SOURCE=2 -fPIC"
@@ -57,6 +60,9 @@ find %{buildroot} -name '*.so' -exec strip --strip-unneeded {} \;
 %config(noreplace) %{php_extdir}/30-apcu.ini
 
 %changelog
+* Fri Dec 18 2026 Photon PHP Build <build@photon-php.local> - 5.1.28-2
+- Rebuild against PHP 8.5.14
+
 * Thu Oct 22 2026 Photon PHP Build <build@photon-php.local> - 5.1.28-1
 - Upgrade to 5.1.28; fetch sources from GitHub instead of pecl.php.net
 

@@ -8,13 +8,14 @@ on:
   workflow_dispatch:
     inputs:
       php_series:
-        description: 'PHP series to build (85, 86; see packaging/series)'
+        description: 'PHP series'
         required: false
-        default: '85'
+        type: choice
+        options: [all, '85', '86']
+        default: all
       php_version:
-        description: 'PHP version recorded in repo metadata (should match packaging/series/<series>.conf)'
+        description: 'Optional exact version filter'
         required: false
-        default: '8.5.13'
       publish_branch:
         description: 'Branch with published bootstrap RPMs'
         required: false
@@ -37,6 +38,8 @@ jobs:
   gate:
     name: Verify upstream workflow
     runs-on: ubuntu-latest
+    outputs:
+      releases: ${{ steps.releases.outputs.matrix }}
     steps:
       - name: Require upstream success
         run: |
@@ -60,18 +63,39 @@ jobs:
               exit 1
               ;;
           esac
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+      - name: Select PHP releases
+        id: releases
+        env:
+          SERIES: ${{ inputs.php_series || 'all' }}
+          VERSION: ${{ inputs.php_version }}
+        run: |
+          matrix=$(scripts/ci-php-series-matrix.sh "$SERIES" "$VERSION")
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+          printf '%s\n' "$matrix" > php-releases.json
+      - name: Record selected releases for Docker
+        uses: actions/upload-artifact@v4
+        with:
+          name: php-releases
+          path: php-releases.json
 
   php:
     name: PHP RPM pipeline
     needs: gate
+    strategy:
+      fail-fast: false
+      matrix:
+        release: ${{ fromJSON(needs.gate.outputs.releases) }}
     uses: ./.github/workflows/_rpm-ci.yml
     with:
       group: php
       checkout_ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
-      php_version: ${{ github.event.inputs.php_version || '8.5.13' }}
-      php_series: ${{ github.event.inputs.php_series || '85' }}
+      php_version: ${{ matrix.release.version }}
+      php_series: ${{ matrix.release.series }}
       publish_branch: ${{ github.event.inputs.publish_branch || 'gh-pages' }}
-      force_build: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.force_build && '1' || '0' }}
+      force_build: ${{ github.event_name == 'workflow_dispatch' && inputs.force_build && '1' || '0' }}
       publish_rpms: true
       reindex: true
       run_test_install: true

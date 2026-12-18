@@ -119,9 +119,12 @@ php_devel_installed() {
 }
 
 install_php_stack() {
-    local rpms
+    local rpms stack_dir="${OUTPUT_DIR}"
+    if compgen -G "${RPMBUILD_DIR}/RPMS/${ARCH}/php${PHP_MAJOR}-${PHP_VERSION}-*.${ARCH}.rpm" >/dev/null; then
+        stack_dir="${RPMBUILD_DIR}/RPMS/${ARCH}"
+    fi
     rpms="$(
-        find "${OUTPUT_DIR}" -maxdepth 1 \
+        find "${stack_dir}" -maxdepth 1 \
             \( -name "php${PHP_MAJOR}-${PHP_VERSION}-*.${ARCH}.rpm" \
                -o -name "php${PHP_MAJOR}-*-${PHP_VERSION}-*.${ARCH}.rpm" \) \
             ! -name "php${PHP_MAJOR}-pecl-*" ! -name '*.src.rpm' -type f 2>/dev/null \
@@ -210,7 +213,7 @@ setup_rpmbuild() {
 
 build_spec() {
     local spec_file="$1"
-    local spec_name
+    local spec_name patch archive
     spec_name="$(basename "${spec_file}")"
 
     log "Building ${spec_name} for ${ARCH}"
@@ -223,10 +226,20 @@ build_spec() {
     fi
 
     if [[ "${spec_file}" == */extensions/* ]]; then
+        if [[ "${PHP_MAJOR}" == 86 ]]; then
+            for patch in "${PROJECT_ROOT}/extensions/patches/${spec_name%.spec}-"*.patch; do
+                [[ -f "$patch" ]] && cp "$patch" "${RPMBUILD_DIR}/SOURCES/"
+            done
+        fi
         cp -f "${PROJECT_ROOT}/extensions/macros.inc" "${RPMBUILD_DIR}/SPECS/"
     fi
 
     fetch_remote_sources "${spec_file}"
+    if [[ "${spec_name}" == "php.spec" ]]; then
+        archive="${PHP_SRCURL##*/}"
+        archive="${archive//'%{php_srcver}'/${PHP_SRCVER}}"
+        echo "${PHP_SHA256}  ${RPMBUILD_DIR}/SOURCES/${archive}" | sha256sum -c -
+    fi
 
     (cd "${RPMBUILD_DIR}/SPECS" && rpmbuild -ba \
         "${PHP_RPM_DEFINES[@]}" \

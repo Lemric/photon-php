@@ -1,10 +1,10 @@
-# Photon PHP — PHP 8.5 RPM Repository for VMware Photon OS
+# Photon PHP — PHP 8.5 and 8.6 RPM Repository for VMware Photon OS
 
-Production-ready RPM packaging system for **PHP >= 8.5.13** compiled from official [php.net](https://www.php.net/) sources, targeting **VMware Photon OS 5.x** with full `tdnf` compatibility.
+Production-ready RPM packaging system for **PHP 8.5.14 and 8.6.0** compiled from official [php.net](https://www.php.net/) sources, targeting **VMware Photon OS 5.x** with full `tdnf` compatibility.
 
 ## Features
 
-- PHP 8.5.13 built from source with optimized flags (`-O2`, LTO, stack protector, FORTIFY_SOURCE)
+- PHP 8.5.14 and 8.6.0 built from source with optimized flags (`-O2`, LTO, stack protector, FORTIFY_SOURCE)
 - Split RPM subpackages: CLI, FPM, OPcache, and 15+ standard extensions
 - PECL extensions: redis, igbinary, apcu, amqp, imagick, xdebug
 - Production PHP-FPM configuration with security hardening
@@ -177,17 +177,18 @@ Production images are built from GPG-signed RPMs and published to GHCR after eac
 
 | Image | Role |
 |-------|------|
-| `ghcr.io/lemric/php85-photon-base` | Core modules (extend with your own SAPI) |
-| `ghcr.io/lemric/php85-photon-cli` | PHP CLI |
-| `ghcr.io/lemric/php85-photon-fpm` | PHP-FPM |
+| `ghcr.io/lemric/php85-photon-base`, `ghcr.io/lemric/php86-photon-base` | Core modules (extend with your own SAPI) |
+| `ghcr.io/lemric/php85-photon-cli`, `ghcr.io/lemric/php86-photon-cli` | PHP CLI |
+| `ghcr.io/lemric/php85-photon-fpm`, `ghcr.io/lemric/php86-photon-fpm` | PHP-FPM |
 
 See [docker/README.md](docker/README.md) for local build instructions.
 
 ### Usage
 
 ```bash
-docker run --rm -it ghcr.io/lemric/php85-photon-cli:8.5.13 php -v
-docker run -d --name php-fpm -p 9000:9000 ghcr.io/lemric/php85-photon-fpm:8.5.13
+docker run --rm -it ghcr.io/lemric/php85-photon-cli:8.5.14 php -v
+docker network create php-backend
+docker run -d --name php-fpm --network php-backend ghcr.io/lemric/php85-photon-fpm:8.5.14
 ```
 
 Legacy source-compile Dockerfiles (`docker/8.5/photon/cli`, `docker/8.5/photon/fpm`) remain for local development without published RPMs.
@@ -211,7 +212,7 @@ spec:
     spec:
       containers:
         - name: php-fpm
-          image: php:8.5.13-fpm-photon
+          image: php:8.5.14-fpm-photon
           ports:
             - containerPort: 9000
           readinessProbe:
@@ -236,7 +237,7 @@ See [docker/README.md](docker/README.md) for details.
 | Compatibility | Photon OS native | docker-library/php |
 | Extensions | Separate RPMs | `docker-php-ext-install` |
 
-Both approaches compile PHP 8.5.13 from php.net sources.
+The production Docker images install the same Photon RPMs. The legacy source-build images use the upstream PHP 8.5.14 tarball.
 
 ## GitHub Pages
 
@@ -279,7 +280,7 @@ Actions → **Build PHP RPMs** → Run workflow. Uses bootstrap packages already
 
 ### Manual Docker rebuild (without rebuilding RPMs)
 
-Actions → **Docker PHP 8.5 (from published RPMs)** → Run workflow. Uses packages already on `gh-pages`.
+Actions → **Docker PHP (from published RPMs)** → Run workflow. Uses packages already on `gh-pages`.
 
 ## Updating PHP
 
@@ -297,11 +298,14 @@ Only one PHP series can be installed on a host at a time (`php85` and `php86`
 conflict); build each series in a separate container or CI run
 (`php_series` input of the **Build PHP RPMs** workflow).
 
-PHP 8.6 release candidates are fetched from the `php/php-src` GitHub tag, because RC
-tarballs are not published under `php.net/distributions`. A pre-release is packaged
-as `8.6.0-0.rcN.M` so that the final `8.6.0` upgrades it. For the final release,
-set `PHP_PRERELEASE=` and switch `PHP_SRCURL`/`PHP_SRCDIR` to the php.net values
-from `85.conf`.
+The RPM and Docker workflows default to both stable releases, PHP 8.5.14 and
+PHP 8.6.0, on x86_64 and aarch64. Select a single series in a manual run
+with `php_series`. Both source archives come from php.net. Update
+`PHP_SHA256` alongside the version in the series configuration.
+Docker publishes separate `php85-photon` and `php86-photon` image families.
+Each has base, CLI and FPM variants and its own version and latest tags.
+The optional debugger RPM uses Xdebug 3.5.3 for PHP 8.5 and upstream
+3.6.0alpha1 for PHP 8.6. The production images exclude the debugger.
 
 Extension sources come from the upstream VCS tags (GitHub), not from pecl.php.net,
 which is being retired in favour of PIE.

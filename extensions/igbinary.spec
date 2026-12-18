@@ -4,11 +4,16 @@
 
 Name:           php%{php_major}-pecl-igbinary
 Version:        3.2.17RC1
-Release:        5%{?dist}
+Release:        6%{?dist}
 Summary:        PHP %{php_ver} igbinary serializer extension (PECL)
 License:        PHP-3.01
 URL:            https://github.com/igbinary/igbinary
 Source0:        https://github.com/igbinary/igbinary/archive/%{version}/igbinary-%{version}.tar.gz
+%if %{php_major} == 86
+Patch0:         igbinary-408.patch
+Patch1:         igbinary-419.patch
+Patch2:         igbinary-420.patch
+%endif
 
 BuildRequires:  php%{php_major}-devel = %{php_ver}
 BuildRequires:  gcc
@@ -25,7 +30,7 @@ Igbinary is a drop-in replacement for the standard PHP serializer.
 It stores PHP data structures in a compact binary form.
 
 %prep
-%autosetup -n igbinary-%{version}
+%autosetup -p1 -n igbinary-%{version}
 
 %build
 export CFLAGS="-O2 -fstack-protector-strong -D_FORTIFY_SOURCE=2 -fPIC"
@@ -57,6 +62,9 @@ find %{buildroot} -name '*.so' -exec strip --strip-unneeded {} \;
 /usr/include/php%{php_major}/php/ext/igbinary/
 
 %changelog
+* Fri Dec 18 2026 Photon PHP Build <build@photon-php.local> - 3.2.17RC1-6
+- Rebuild against PHP 8.5.14
+
 * Thu Oct 22 2026 Photon PHP Build <build@photon-php.local> - 3.2.17RC1-5
 - Fetch sources from GitHub instead of pecl.php.net
 
