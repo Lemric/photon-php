@@ -132,7 +132,7 @@
         "rabbitmq-c-devel-0.14.0-1.photon5",
         "re2c-3.1-1.photon5"
       ],
-      "last_updated": "2026-12-18T19:15:57Z",
+      "last_updated": "2026-12-18T19:17:27Z",
       "last_stage": "reindex"
     },
     "aarch64": {
@@ -259,7 +259,7 @@
         "rabbitmq-c-devel-0.14.0-1.photon5",
         "re2c-3.1-1.photon5"
       ],
-      "last_updated": "2026-12-18T19:15:57Z",
+      "last_updated": "2026-12-18T19:17:27Z",
       "last_stage": "reindex"
     }
   },
@@ -324,11 +324,11 @@
     "rabbitmq-c-devel-0.14.0-1.photon5",
     "re2c-3.1-1.photon5"
   ],
-  "updated": "2026-12-18T19:15:57Z",
+  "updated": "2026-12-18T19:17:27Z",
   "commit": "9ead6ac8acbf2664a7353f37776f9db128be5481",
   "last_publish": {
     "arch": "all",
     "stage": "reindex",
-    "updated": "2026-12-18T19:15:57Z"
+    "updated": "2026-12-18T19:17:27Z"
   }
 }
