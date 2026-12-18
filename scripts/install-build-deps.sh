@@ -72,8 +72,9 @@ install_pkgs \
     readline-devel
 
 log "Installing optional extension build dependencies"
-install_pkgs \
-    ImageMagick-devel \
+# On x86_64 ImageMagick-devel is only in the full "photon" repo, which is disabled by default.
+install_pkgs ImageMagick-devel \
+    || install_pkgs --enablerepo=photon ImageMagick-devel \
     || log "WARNING: ImageMagick-devel not available — imagick extension may fail."
 
 log "Setting up rpmbuild tree"
