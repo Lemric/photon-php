@@ -11,12 +11,22 @@
     pre { padding: 1rem; overflow-x: auto; }
     table { border-collapse: collapse; width: 100%; }
     th, td { border: 1px solid rgba(127,127,127,.35); padding: .5rem .75rem; text-align: left; }
+    #packages table { margin-bottom: 1.5rem; font-size: .9rem; }
+    #packages td:nth-child(n+2) { font-family: ui-monospace, monospace; white-space: nowrap; }
+    .missing { opacity: .55; }
+    .muted { opacity: .7; font-size: .9rem; }
   </style>
 </head>
 <body>
   <h1>Photon PHP RPM Repository</h1>
   <p>PHP <strong>8.5 and 8.6</strong> packages for VMware Photon OS 5.x.</p>
   <p>Base URL: <code>https://pkgs.photon.lemric.com</code></p>
+
+  <h2>Available versions</h2>
+  <table id="versions">
+    <tr><th>Series</th><th>PHP version</th><th>Packages</th></tr>
+  </table>
+  <p class="muted" id="updated">Loading <a href="repodata.json">repodata.json</a>…</p>
 
   <h2>Install</h2>
   <pre>curl -fsSL https://pkgs.photon.lemric.com/photon-php.repo \
@@ -41,6 +51,95 @@ enabled=1
 gpgcheck=1
 gpgkey=https://pkgs.photon.lemric.com/RPM-GPG-KEY-photon-php</pre>
 
+  <h2>Packages</h2>
+  <p class="muted">Version and release of every published package, per architecture.</p>
+  <div id="packages"></div>
+  <noscript><p>The package list needs JavaScript. Raw data: <a href="repodata.json">repodata.json</a>.</p></noscript>
+
   <p><a href="https://github.com/Lemric/photon-php">Source on GitHub</a></p>
+
+  <script>
+    const ARCHES = ['x86_64', 'aarch64'];
+    const RPM_RE = /^(.+)-([^-]+)-([^-]+?)(?:\.photon\d+)?\.(x86_64|aarch64|noarch)\.rpm$/;
+
+    function el(tag, text, cls) {
+      const node = document.createElement(tag);
+      if (text !== undefined) node.textContent = text;
+      if (cls) node.className = cls;
+      return node;
+    }
+
+    function groupOf(name) {
+      const match = /^php(\d)(\d)(-|$)/.exec(name);
+      return match ? 'PHP ' + match[1] + '.' + match[2] : 'Shared libraries and build tools';
+    }
+
+    function collect(data) {
+      const groups = new Map();
+      for (const arch of ARCHES) {
+        const files = ((data.architectures || {})[arch] || {}).packages || [];
+        for (const file of files) {
+          const match = RPM_RE.exec(file);
+          if (!match) continue;
+          const group = groupOf(match[1]);
+          if (!groups.has(group)) groups.set(group, new Map());
+          const rows = groups.get(group);
+          if (!rows.has(match[1])) rows.set(match[1], {});
+          rows.get(match[1])[arch] = match[2] + '-' + match[3];
+        }
+      }
+      return groups;
+    }
+
+    function renderVersions(data, groups) {
+      const table = document.getElementById('versions');
+      const versions = data.php_versions || {};
+      for (const series of Object.keys(versions).sort()) {
+        const label = 'PHP ' + series[0] + '.' + series.slice(1);
+        const row = el('tr');
+        row.append(el('td', label), el('td', versions[series]),
+          el('td', String((groups.get(label) || new Map()).size)));
+        table.append(row);
+      }
+      const note = document.getElementById('updated');
+      note.textContent = 'Last published ' + (data.updated || 'unknown').replace('T', ' ').replace('Z', ' UTC');
+      if (data.commit) note.textContent += ' from commit ' + data.commit.slice(0, 7);
+      note.textContent += '.';
+    }
+
+    function renderPackages(groups) {
+      const root = document.getElementById('packages');
+      for (const group of [...groups.keys()].sort()) {
+        root.append(el('h3', group));
+        const table = el('table');
+        const head = el('tr');
+        head.append(el('th', 'Package'), ...ARCHES.map((arch) => el('th', arch)));
+        table.append(head);
+        const rows = groups.get(group);
+        for (const name of [...rows.keys()].sort()) {
+          const row = el('tr');
+          row.append(el('td', name), ...ARCHES.map((arch) =>
+            rows.get(name)[arch] ? el('td', rows.get(name)[arch]) : el('td', 'not built', 'missing')));
+          table.append(row);
+        }
+        root.append(table);
+      }
+    }
+
+    fetch('repodata.json', { cache: 'no-cache' })
+      .then((response) => {
+        if (!response.ok) throw new Error('HTTP ' + response.status);
+        return response.json();
+      })
+      .then((data) => {
+        const groups = collect(data);
+        renderVersions(data, groups);
+        renderPackages(groups);
+      })
+      .catch((error) => {
+        document.getElementById('updated').textContent =
+          'Could not load the package list (' + error.message + ').';
+      });
+  </script>
 </body>
 </html>
