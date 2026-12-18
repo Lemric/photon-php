@@ -1,0 +1,28 @@
+From 8b101cc377b81a126adf2a5e215c6bed0930c569 Mon Sep 17 00:00:00 2001
+From: Remi Collet <remi@remirepo.net>
+Date: Thu, 3 Sep 2026 08:49:30 +0200
+Subject: [PATCH] fix test for 8.6.0beta2
+
+---
+ tests/igbinary_047.phpt | 8 ++++++++
+ 1 file changed, 8 insertions(+)
+
+diff --git a/tests/igbinary_047.phpt b/tests/igbinary_047.phpt
+index 317da80f..adc84701 100644
+--- a/tests/igbinary_047.phpt
++++ b/tests/igbinary_047.phpt
+@@ -48,6 +48,14 @@ class S implements SessionHandlerInterface {
+         return true;
+     }
+ 
++    public function create_sid(): string {
++        return "foo" . (string)rand();
++    }
++
++    public function validateId($key): bool {
++        return TRUE;
++    }
++
+     // > Returns the number of deleted sessions on success, or false on failure.
+     // > Note this value is returned internally to PHP for processing.
+     public function gc($time): int {
