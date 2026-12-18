@@ -27,5 +27,7 @@ Do not commit source code here. All changes are made on `main` and deployed incr
 curl -fsSL https://pkgs.photon.lemric.com/photon-php.repo \
   -o /etc/yum.repos.d/photon-php.repo
 tdnf makecache
+# PHP 8.5.14
 tdnf install -y php85 php85-fpm php85-opcache
+# For PHP 8.6.1, choose php86 php86-fpm php86-opcache on a separate host or container.
 ```
