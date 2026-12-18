@@ -4,7 +4,7 @@
 
 Name:           php%{php_major}-pecl-apcu
 Version:        5.1.28
-Release:        2%{?dist}
+Release:        3%{?dist}
 Summary:        PHP %{php_ver} APCu user cache extension (PECL)
 License:        PHP-3.01
 URL:            https://github.com/krakjoe/apcu
@@ -60,6 +60,9 @@ find %{buildroot} -name '*.so' -exec strip --strip-unneeded {} \;
 %config(noreplace) %{php_extdir}/30-apcu.ini
 
 %changelog
+* Fri Dec 18 2026 Photon PHP Build <build@photon-php.local> - 5.1.28-3
+- Rebuild against PHP 8.6.1
+
 * Fri Dec 18 2026 Photon PHP Build <build@photon-php.local> - 5.1.28-2
 - Rebuild against PHP 8.5.14
 

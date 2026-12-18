@@ -1,6 +1,6 @@
 # Docker images
 
-PHP 8.5.14 and 8.6.0 container images for **VMware Photon OS 5.x** (`photon:5.0`), built from GPG-signed RPMs published by CI.
+PHP 8.5.14 and 8.6.1 container images for **VMware Photon OS 5.x** (`photon:5.0`), built from GPG-signed RPMs published by CI.
 
 ## Published images (GHCR)
 
@@ -32,9 +32,9 @@ Production images use **`rpm/`** (native RPM packages, fast CI). The `cli/` and 
 
 Both releases use the RPM Dockerfile under `docker/8.5/photon`. For PHP 8.6,
 pass `--build-arg PHP_SERIES=86`, supply the php86 RPMs and tag the result
-with `8.6.0`. GHCR uses the corresponding names `php86-photon-base`,
+with `8.6.1`. GHCR uses the corresponding names `php86-photon-base`,
 `php86-photon-cli`, `php86-photon-fpm` and `php86-photon`.
-Set `PHP_FPM_IMAGE=ghcr.io/lemric/php86-photon-fpm:8.6.0` to select it in Compose.
+Set `PHP_FPM_IMAGE=ghcr.io/lemric/php86-photon-fpm:8.6.1` to select it in Compose.
 
 ## PHP security defaults
 

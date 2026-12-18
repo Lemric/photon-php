@@ -4,7 +4,7 @@
 
 Name:           php%{php_major}-pecl-xdebug
 Version:        %{xdebug_ver}
-Release:        2%{?dist}
+Release:        3%{?dist}
 Summary:        PHP %{php_ver} Xdebug debugger extension (PECL, development only)
 License:        PHP-3.01
 URL:            https://xdebug.org/
@@ -58,6 +58,9 @@ find %{buildroot} -name '*.so' -exec strip --strip-unneeded {} \;
 %config(noreplace) %{php_extdir}/99-xdebug.ini
 
 %changelog
+* Fri Dec 18 2026 Photon PHP Build <build@photon-php.local> - 3.5.3-3
+- Rebuild against PHP 8.6.1
+
 * Fri Dec 18 2026 Photon PHP Build <build@photon-php.local> - 3.5.3-2
 - Rebuild against PHP 8.5.14
 

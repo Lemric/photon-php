@@ -4,7 +4,7 @@
 
 Name:           php%{php_major}-pecl-igbinary
 Version:        3.2.17RC1
-Release:        6%{?dist}
+Release:        7%{?dist}
 Summary:        PHP %{php_ver} igbinary serializer extension (PECL)
 License:        PHP-3.01
 URL:            https://github.com/igbinary/igbinary
@@ -62,6 +62,9 @@ find %{buildroot} -name '*.so' -exec strip --strip-unneeded {} \;
 /usr/include/php%{php_major}/php/ext/igbinary/
 
 %changelog
+* Fri Dec 18 2026 Photon PHP Build <build@photon-php.local> - 3.2.17RC1-7
+- Rebuild against PHP 8.6.1
+
 * Fri Dec 18 2026 Photon PHP Build <build@photon-php.local> - 3.2.17RC1-6
 - Rebuild against PHP 8.5.14
 

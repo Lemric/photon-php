@@ -4,7 +4,7 @@
 
 Name:           php%{php_major}-pecl-redis
 Version:        6.3.0
-Release:        5%{?dist}
+Release:        6%{?dist}
 Summary:        PHP %{php_ver} Redis extension (PECL)
 License:        PHP-3.01
 URL:            https://github.com/phpredis/phpredis
@@ -57,6 +57,9 @@ find %{buildroot} -name '*.so' -exec strip --strip-unneeded {} \;
 %config(noreplace) %{php_extdir}/30-redis.ini
 
 %changelog
+* Fri Dec 18 2026 Photon PHP Build <build@photon-php.local> - 6.3.0-6
+- Rebuild against PHP 8.6.1
+
 * Fri Dec 18 2026 Photon PHP Build <build@photon-php.local> - 6.3.0-5
 - Rebuild against PHP 8.5.14
 

@@ -4,7 +4,7 @@
 
 Name:           php%{php_major}-pecl-imagick
 Version:        3.8.1
-Release:        5%{?dist}
+Release:        6%{?dist}
 Summary:        PHP %{php_ver} ImageMagick extension (PECL)
 License:        PHP-3.01
 URL:            https://github.com/Imagick/imagick
@@ -56,6 +56,9 @@ find %{buildroot} -name '*.so' -exec strip --strip-unneeded {} \;
 %config(noreplace) %{php_extdir}/30-imagick.ini
 
 %changelog
+* Fri Dec 18 2026 Photon PHP Build <build@photon-php.local> - 3.8.1-6
+- Rebuild against PHP 8.6.1
+
 * Fri Dec 18 2026 Photon PHP Build <build@photon-php.local> - 3.8.1-5
 - Rebuild against PHP 8.5.14
 

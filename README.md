@@ -1,10 +1,10 @@
 # Photon PHP — PHP 8.5 and 8.6 RPM Repository for VMware Photon OS
 
-Production-ready RPM packaging system for **PHP 8.5.14 and 8.6.0** compiled from official [php.net](https://www.php.net/) sources, targeting **VMware Photon OS 5.x** with full `tdnf` compatibility.
+Production-ready RPM packaging system for **PHP 8.5.14 and 8.6.1** compiled from official [php.net](https://www.php.net/) sources, targeting **VMware Photon OS 5.x** with full `tdnf` compatibility.
 
 ## Features
 
-- PHP 8.5.14 and 8.6.0 built from source with optimized flags (`-O2`, LTO, stack protector, FORTIFY_SOURCE)
+- PHP 8.5.14 and 8.6.1 built from source with optimized flags (`-O2`, LTO, stack protector, FORTIFY_SOURCE)
 - Split RPM subpackages: CLI, FPM, OPcache, and 15+ standard extensions
 - PECL extensions: redis, igbinary, apcu, amqp, imagick, xdebug
 - Production PHP-FPM configuration with security hardening
@@ -299,7 +299,7 @@ conflict); build each series in a separate container or CI run
 (`php_series` input of the **Build PHP RPMs** workflow).
 
 The RPM and Docker workflows default to both stable releases, PHP 8.5.14 and
-PHP 8.6.0, on x86_64 and aarch64. Select a single series in a manual run
+PHP 8.6.1, on x86_64 and aarch64. Select a single series in a manual run
 with `php_series`. Both source archives come from php.net. Update
 `PHP_SHA256` alongside the version in the series configuration.
 Docker publishes separate `php85-photon` and `php86-photon` image families.

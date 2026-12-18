@@ -482,6 +482,9 @@ sapi/cli/php -n -d extension_dir=modules -d extension=phar.so ext/phar/phar.phar
 %doc README.md
 
 %changelog
+* Fri Dec 18 2026 Photon PHP Build <build@photon-php.local> - 8.6.1-2
+- Upgrade to PHP 8.6.1 (security release)
+
 * Fri Dec 18 2026 Photon PHP Build <build@photon-php.local> - 8.5.14-2
 - Upgrade to PHP 8.5.14 (security release)
 
